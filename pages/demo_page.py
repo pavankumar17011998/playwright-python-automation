@@ -37,6 +37,7 @@ class DemoAppPage(BasePage):
         self.file_uploader: Locator = page.locator("#file-uploader")
         self.upload_status: Locator = page.locator("#upload-status")
         self.download_link: Locator = page.locator("#download-link")
+        self.download_csv_link: Locator = page.locator("#download-csv-link")
 
         # --- Network / API Locators ---
         self.fetch_users_button: Locator = page.locator("#fetch-users-btn")

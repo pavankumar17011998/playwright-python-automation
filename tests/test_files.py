@@ -21,7 +21,7 @@ def test_file_upload(page: Page, tmp_path: Path):
 
 
 def test_file_download(page: Page, tmp_path: Path):
-    """Example 2: Triggering file download and asserting downloaded file."""
+    """Example 2: Triggering file download and asserting downloaded file existence."""
     demo_page = DemoAppPage(page)
     demo_page.load()
 
@@ -38,3 +38,34 @@ def test_file_download(page: Page, tmp_path: Path):
     save_path = tmp_path / download.suggested_filename
     download.save_as(str(save_path))
     assert save_path.exists()
+
+
+def test_file_download_and_verify_content(page: Page, tmp_path: Path):
+    """Example 3: Downloading a CSV report, validating non-empty file size, and verifying inner contents."""
+    demo_page = DemoAppPage(page)
+    demo_page.load()
+
+    # Trigger CSV file download
+    with page.expect_download() as download_info:
+        demo_page.download_csv_link.click()
+
+    download = download_info.value
+
+    # 1. Assert expected filename
+    assert download.suggested_filename == "user_report.csv"
+
+    # 2. Save file into temporary test directory
+    downloaded_file = tmp_path / download.suggested_filename
+    download.save_as(str(downloaded_file))
+
+    # 3. Assert file exists on disk
+    assert downloaded_file.exists()
+
+    # 4. Assert file size is greater than 0 bytes (not empty)
+    assert downloaded_file.stat().st_size > 0
+
+    # 5. Read downloaded file contents and verify expected data rows
+    file_content = downloaded_file.read_text(encoding="utf-8")
+    assert "ID,Name,Status" in file_content
+    assert "1,Alice,Active" in file_content
+    assert "2,Bob,Pending" in file_content

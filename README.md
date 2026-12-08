@@ -8,6 +8,8 @@ A clean, beginner-friendly Python web automation and testing project using [Play
 
 ```text
 project/
+├── .github/workflows/
+│   └── playwright.yml         # GitHub Actions CI/CD pipeline
 ├── manual test cases/
 │   └── Manual_Test_Cases.xlsx # Formatted Excel sheet mapping all test cases
 ├── pages/
@@ -214,3 +216,21 @@ Whenever you run `pytest`, a self-contained visual HTML report is automatically 
 Start-Process reports/report.html
 ```
 *(Or navigate to `reports/` in File Explorer and double-click `report.html`)*
+
+---
+
+## 🔄 CI/CD with GitHub Actions
+
+The project includes automated CI/CD configured in `.github/workflows/playwright.yml`.
+
+### When Does It Run?
+1. **On Push**: Every time code is pushed to the `main` branch.
+2. **On Pull Request**: Whenever an MR / PR is created or updated against `main`.
+3. **Manual Trigger**: Go to your GitHub repository $\rightarrow$ **Actions** tab $\rightarrow$ select **Playwright Tests** $\rightarrow$ click **Run workflow**.
+
+### What It Does in the Cloud:
+1. Spawns an Ubuntu runner with Python 3.12.
+2. Installs dependencies from `requirements.txt`.
+3. Installs Chromium and required OS libraries via `playwright install --with-deps chromium`.
+4. Runs the test suite in parallel.
+5. **Uploads the HTML Test Report**: At the end of the run, the HTML report is attached under the **Artifacts** section of the GitHub Action run for download.
