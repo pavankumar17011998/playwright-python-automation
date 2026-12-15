@@ -33,7 +33,79 @@ jobs:
 
     - name: Run Playwright Tests
       run: |
-        pytest
+        pytest --junitxml=reports/junit.xml
+
+    - name: Extract Test Summary
+      id: summary
+      if: always()
+      shell: bash
+      run: |
+        python - <<'EOF'
+        import html
+        import os
+        import subprocess
+        import xml.etree.ElementTree as ET
+
+        total = passed = failed = skipped = 0
+        junit_path = "reports/junit.xml"
+        if os.path.exists(junit_path):
+            root = ET.parse(junit_path).getroot()
+            suites = [root] if root.tag == "testsuite" else root.findall(".//testsuite")
+            total = sum(int(s.attrib.get("tests", 0)) for s in suites)
+            failures = sum(int(s.attrib.get("failures", 0)) for s in suites)
+            errors = sum(int(s.attrib.get("errors", 0)) for s in suites)
+            skipped = sum(int(s.attrib.get("skipped", 0)) for s in suites)
+            failed = failures + errors
+            passed = max(total - failed - skipped, 0)
+
+        status = "PASSED" if failed == 0 and total > 0 else "FAILED"
+        commit_short = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
+        commit_msg = html.escape(subprocess.check_output(["git", "log", "-1", "--pretty=%s"], text=True).replace("\n", " ").strip())
+        commit_author = html.escape(subprocess.check_output(["git", "log", "-1", "--pretty=%an"], text=True).replace("\n", " ").strip())
+
+        os.makedirs("reports", exist_ok=True)
+        if not os.path.exists("reports/report.html"):
+            with open("reports/report.html", "w", encoding="utf-8") as f:
+                f.write("<html><body><h2>No HTML report was generated.</h2></body></html>")
+
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+            out.write(f"total={total}\n")
+            out.write(f"passed={passed}\n")
+            out.write(f"failed={failed}\n")
+            out.write(f"skipped={skipped}\n")
+            out.write(f"status={status}\n")
+            out.write(f"commit_short={commit_short}\n")
+            out.write(f"commit_msg={commit_msg}\n")
+            out.write(f"commit_author={commit_author}\n")
+        EOF
+
+    - name: Send Test Report Email
+      if: always() && secrets.MAIL_USERNAME != ''
+      uses: dawidd6/action-send-mail@v3
+      with:
+        server_address: ${{ secrets.MAIL_SERVER }}
+        server_port: ${{ secrets.MAIL_PORT }}
+        username: ${{ secrets.MAIL_USERNAME }}
+        password: ${{ secrets.MAIL_PASSWORD }}
+        subject: "Playwright Report [${{ steps.summary.outputs.status }}] - Branch: ${{ github.head_ref || github.ref_name }} (${{ steps.summary.outputs.passed }}/${{ steps.summary.outputs.total }} Passed)"
+        to: ${{ secrets.MAIL_TO }}
+        from: "Playwright CI <${{ secrets.MAIL_USERNAME }}>"
+        html_body: |
+          <h2>Playwright Test Execution Summary</h2>
+          <table border="1" cellpadding="8" cellspacing="0" style="border-collapse: collapse; font-family: Arial, sans-serif;">
+            <tr><td><b>Status</b></td><td><b>${{ steps.summary.outputs.status }}</b></td></tr>
+            <tr><td><b>Repository</b></td><td>${{ github.repository }}</td></tr>
+            <tr><td><b>Branch</b></td><td>${{ github.head_ref || github.ref_name }}</td></tr>
+            <tr><td><b>Commit</b></td><td><a href="${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}">${{ steps.summary.outputs.commit_short }}</a> - ${{ steps.summary.outputs.commit_msg }}</td></tr>
+            <tr><td><b>Triggered By</b></td><td>${{ steps.summary.outputs.commit_author }} (${{ github.event_name }})</td></tr>
+            <tr><td><b>Total Test Cases</b></td><td>${{ steps.summary.outputs.total }}</td></tr>
+            <tr><td style="color: green;"><b>Passed</b></td><td style="color: green;"><b>${{ steps.summary.outputs.passed }}</b></td></tr>
+            <tr><td style="color: red;"><b>Failed</b></td><td style="color: red;"><b>${{ steps.summary.outputs.failed }}</b></td></tr>
+            <tr><td><b>Skipped</b></td><td>${{ steps.summary.outputs.skipped }}</td></tr>
+          </table>
+          <p>The detailed HTML report (<code>report.html</code>) is attached directly to this email.</p>
+          <p><a href="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}">View GitHub Actions Run</a></p>
+        attachments: reports/report.html
 
     - name: Upload Test Report Artifact
       if: always() # Always upload the report even if tests fail
