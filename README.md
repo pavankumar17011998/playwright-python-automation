@@ -232,5 +232,17 @@ The project includes automated CI/CD configured in `.github/workflows/playwright
 1. Spawns an Ubuntu runner with Python 3.12.
 2. Installs dependencies from `requirements.txt`.
 3. Installs Chromium and required OS libraries via `playwright install --with-deps chromium`.
-4. Runs the test suite in parallel.
-5. **Uploads the HTML Test Report**: At the end of the run, the HTML report is attached under the **Artifacts** section of the GitHub Action run for download.
+4. Runs the test suite in parallel and generates `reports/report.html` + `reports/junit.xml`.
+5. **Emails the HTML Report Directly (Not Zipped)**: Sends an email containing branch name, commit details, total/passed/failed counts, and attaches `report.html` directly.
+6. **Uploads the HTML Test Report**: Also saves the report under the **Artifacts** section of the GitHub Action run for 30 days.
+
+### Email Report Setup (One-Time GitHub Secrets)
+To enable email reports from GitHub Actions, go to your GitHub repository $\rightarrow$ **Settings** $\rightarrow$ **Secrets and variables** $\rightarrow$ **Actions** $\rightarrow$ **New repository secret** and add:
+
+| Secret Name | Example Value (Gmail) |
+| :--- | :--- |
+| `MAIL_SERVER` | `smtp.gmail.com` |
+| `MAIL_PORT` | `465` |
+| `MAIL_USERNAME` | `your_email@gmail.com` |
+| `MAIL_PASSWORD` | Your 16-character Gmail **App Password** (not your normal login password) |
+| `MAIL_TO` | `recipient@example.com` (comma-separated for multiple emails) |
